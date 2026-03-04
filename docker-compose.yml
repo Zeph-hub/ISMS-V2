@@ -1,0 +1,162 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: ism_postgres
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: root1
+      POSTGRES_DB: ISM
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U root -d ISM"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ism_network
+
+  auth_service:
+    build:
+      context: ./backend-repo
+      dockerfile: ./auth_service/Dockerfile
+    container_name: ism_auth_service
+    environment:
+      DATABASE_URL: postgresql://root:root1@postgres:5432/ISM
+      SERVICE_NAME: auth-service
+      LOG_LEVEL: INFO
+    ports:
+      - "8001:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ism_network
+
+  student_service:
+    build:
+      context: ./backend-repo
+      dockerfile: ./student_service/Dockerfile
+    container_name: ism_student_service
+    environment:
+      DATABASE_URL: postgresql://root:root1@postgres:5432/ISM
+      SERVICE_NAME: student-service
+      LOG_LEVEL: INFO
+    ports:
+      - "8005:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ism_network
+
+  curriculum_service:
+    build:
+      context: ./backend-repo
+      dockerfile: ./curriculum_service/Dockerfile
+    container_name: ism_curriculum_service
+    environment:
+      DATABASE_URL: postgresql://root:root1@postgres:5432/ISM
+      SERVICE_NAME: curriculum-service
+      LOG_LEVEL: INFO
+    ports:
+      - "8002:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ism_network
+
+  finance_service:
+    build:
+      context: ./backend-repo
+      dockerfile: ./finance_service/Dockerfile
+    container_name: ism_finance_service
+    environment:
+      DATABASE_URL: postgresql://root:root1@postgres:5432/ISM
+      SERVICE_NAME: finance-service
+      LOG_LEVEL: INFO
+    ports:
+      - "8004:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ism_network
+
+  notification_service:
+    build:
+      context: ./backend-repo
+      dockerfile: ./notification_service/Dockerfile
+    container_name: ism_notification_service
+    environment:
+      DATABASE_URL: postgresql://root:root1@postgres:5432/ISM
+      SERVICE_NAME: notification-service
+      LOG_LEVEL: INFO
+    ports:
+      - "8003:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ism_network
+
+  staff_service:
+    build:
+      context: ./backend-repo
+      dockerfile: ./staff_service/Dockerfile
+    container_name: ism_staff_service
+    environment:
+      DATABASE_URL: postgresql://root:root1@postgres:5432/ISM
+      SERVICE_NAME: staff-service
+      LOG_LEVEL: INFO
+    ports:
+      - "8006:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ism_network
+
+  gateway_service:
+    build:
+      context: ./backend-repo
+      dockerfile: ./gateway_service/Dockerfile
+    container_name: ism_gateway
+    environment:
+      SERVICE_NAME: api-gateway
+      LOG_LEVEL: INFO
+    ports:
+      - "8000:8000"
+    depends_on:
+      - auth_service
+      - student_service
+      - curriculum_service
+      - finance_service
+      - notification_service
+      - staff_service
+    networks:
+      - ism_network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ./Dockerfile
+    container_name: ism_frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - gateway_service
+    networks:
+      - ism_network
+    environment:
+      VITE_API_BASE: http://gateway_service:8000
+
+volumes:
+  postgres_data:
+
+networks:
+  ism_network:
+    driver: bridge
